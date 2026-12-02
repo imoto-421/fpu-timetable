@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPU時間割</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FPU時間割">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: 学生が毎朝ひらく道具。静かで、読み違えない
+   IDEA 駅の時刻表。左に大きな時刻、右に行き先（授業名・教室）
+   PICTURE 今日の5コマそのもの。いまのコマは赤い帯
+   COLOUR 白地・黒文字・信号の赤ひとつ。空きコマは灰色。夜は黒地
+   TYPE 数字は Archivo、日本語は BIZ UDPゴシック
+   LAYOUT 1列（最大560px）。上に日付と案内、下にタブ。PCでも同じ1列 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--sub:light-dark(#666,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--soft:light-dark(#f3f3f1,#1a1a1a);--red:light-dark(#d6001c,#ff4157);--redsoft:light-dark(#fde7ea,#3a1218)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "BIZ UDPGothic",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.app{max-width:560px;margin:0 auto;padding:16px 16px 96px}
+.num{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-top:6px solid var(--ink);padding-top:10px}
+h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
+h1 small{display:block;font-size:15px;font-weight:400;color:var(--sub);letter-spacing:0;margin-top:6px}
+.iconbtn{min-width:44px;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 10px;white-space:nowrap}
+.daynav{display:flex;gap:8px;align-items:center;margin:14px 0 6px}
+.daynav .today{margin-left:auto}
+.brief{background:var(--soft);border-radius:12px;padding:12px 14px;margin:10px 0 14px}
+.brief strong{color:var(--red)}
+.brief.swap{background:var(--redsoft)}
+.slots{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.slot .t{width:5.2em}
+.slot .t b{display:block;font-size:30px;line-height:1}
+.slot .t span{font-size:13px;color:var(--sub);white-space:nowrap}
+.slot .c{align-self:center}
+.slot .name{font-size:18px;font-weight:700;line-height:1.3}
+.slot .meta{font-size:14px;color:var(--sub)}
+.slot.empty .name{color:var(--sub);font-weight:400;font-size:16px}
+.slot.off .name{color:var(--sub);text-decoration:line-through}
+.slot.now{background:var(--redsoft);margin:0 -16px;padding-inline:16px;box-shadow:inset 6px 0 0 var(--red)}
+.tag{display:inline-block;font-size:12px;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px;font-weight:400;white-space:nowrap}
+.tag.req{color:var(--red)}
+h2{font-size:20px;margin:22px 0 8px}
+.grid{display:grid;grid-template-columns:2.4em repeat(5,minmax(0,1fr));border-top:1px solid var(--ink)}
+.grid>div{border-bottom:1px solid var(--line);padding:4px 3px;min-height:72px;font-size:12px;line-height:1.3}
+.grid .hd{min-height:auto;text-align:center;font-weight:700;font-size:14px}
+.grid .pn{text-align:center;font-size:22px;padding-top:8px}
+.cell{border:0;background:none;text-align:left;width:100%;height:100%;padding:4px;border-radius:8px}
+.cell.has{background:var(--soft)}
+.cell.has b{display:block;font-size:13px}
+.cell .plus{color:var(--sub);font-size:20px;display:block;text-align:center;padding-top:10px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.cal .w{text-align:center;font-size:13px;color:var(--sub)}
+.cal button{min-height:58px;border:0;border-radius:8px;background:var(--soft);text-align:left;padding:4px 5px;font-size:11px;line-height:1.25;display:flex;flex-direction:column;gap:2px}
+.cal button .d{font-size:16px}
+.cal button.out{visibility:hidden}
+.cal button.hol .d,.cal button.sun .d{color:var(--red)}
+.cal button.swap{background:var(--redsoft)}
+.cal button.noclass{background:none;border:1px solid var(--line)}
+.cal button.sel{outline:2px solid var(--ink)}
+.cal .lab{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal .swap .lab{color:var(--red);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--sub);margin:10px 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+.todo{list-style:none;padding:0;margin:0;border-top:1px solid var(--ink)}
+.todo li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.todo input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+.todo .due{font-size:13px;color:var(--sub)}
+.todo .due.late{color:var(--red);font-weight:700}
+.todo li.done .tt{text-decoration:line-through;color:var(--sub)}
+.del{border:0;background:none;color:var(--sub);height:44px;font-size:20px}
+form.add{display:grid;gap:8px;margin:14px 0}
+form.add .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+input[type=text],input[type=date],input[type=search],select{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:16px;width:100%}
+.primary{height:44px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs button{height:58px;border:0;background:none;font-size:14px;color:var(--sub)}
+nav.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--red)}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet .box{background:var(--bg);width:100%;max-width:560px;max-height:82%;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.pick{list-style:none;padding:0;margin:10px 0 0}
+.pick li{border-bottom:1px solid var(--line)}
+.pick button{width:100%;text-align:left;border:0;background:none;padding:10px 4px;min-height:44px}
+.pick button.on{background:var(--redsoft);border-radius:8px}
+.pick .meta{font-size:13px;color:var(--sub)}
+.note{font-size:13px;color:var(--sub);margin:8px 0}
+.row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.row2 label{display:flex;align-items:center;gap:6px;min-height:44px}
+.row2 input[type=checkbox]{width:20px;height:20px}
+[hidden]{display:none!important}
+.linkbtn{display:block;width:100%;text-align:left;border:0;background:none;padding:0;min-height:44px}
+.linkbtn .name,.linkbtn .meta{display:block}
+.card{border-top:1px solid var(--ink);padding-top:12px;margin-bottom:12px}
+.card dl{display:grid;grid-template-columns:4em minmax(0,1fr);gap:4px 10px;margin:10px 0;font-size:15px}
+.card dt{color:var(--sub)}
+.card dd{margin:0}
+a.lk{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.cal .lab.ev{color:var(--ink)}
+input[type=time]{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:16px;width:100%}
+.err{background:var(--redsoft);padding:12px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 id="title">今日<small id="sub">読み込み中…</small></h1>
+    <button class="iconbtn" id="openSettings" type="button" aria-label="設定">設定</button>
+  </header>
+
+  <section id="v-today">
+    <div class="daynav">
+      <button class="iconbtn" id="prevDay" type="button" aria-label="前の日">◀</button>
+      <button class="iconbtn" id="nextDay" type="button" aria-label="次の日">▶</button>
+      <button class="iconbtn today" id="goToday" type="button">今日へ</button>
+    </div>
+    <div class="brief" id="brief"></div>
+    <ul class="slots" id="slots"></ul>
+    <div id="todayEvents"></div>
+    <div class="row2"><button class="iconbtn" type="button" id="addEvent">＋ 自分の予定</button></div>
+    <div id="todayTodos"></div>
+  </section>
+
+  <section id="v-week" hidden>
+    <p class="note">空いているコマを押すと、その曜日・時限の授業から選べます。</p>
+    <div class="row2"><input type="search" id="q" placeholder="授業名・教員・教室で探す" aria-label="授業を探す"></div>
+    <ul class="pick" id="qres"></ul>
+    <div class="grid" id="grid"></div>
+    <p class="note" id="intensiveNote"></p>
+  </section>
+
+  <section id="v-cal" hidden>
+    <div class="daynav">
+      <button class="iconbtn" id="prevMon" type="button" aria-label="前の月">◀</button>
+      <b id="monTitle" class="num" style="font-size:22px"></b>
+      <button class="iconbtn" id="nextMon" type="button" aria-label="次の月">▶</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend"><span><i style="background:var(--soft)"></i>授業日（例：月⑤＝月曜の時間割の5回目）</span><span><i style="background:var(--redsoft)"></i>振替日</span><span><i style="border:1px solid var(--line)"></i>授業なし</span></div>
+  </section>
+
+  <section id="v-todo" hidden>
+    <form class="add" id="todoForm">
+      <input type="text" id="tdTitle" placeholder="やること（例：レポート提出）" required aria-label="やること">
+      <div class="row">
+        <select id="tdCourse" aria-label="授業"></select>
+        <input type="date" id="tdDue" aria-label="締切">
+      </div>
+      <button class="primary" type="submit">追加</button>
+    </form>
+    <ul class="todo" id="todoList"></ul>
+  </section>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-v="today" aria-selected="true" type="button">今日</button>
+  <button role="tab" data-v="week" aria-selected="false" type="button">時間割</button>
+  <button role="tab" data-v="cal" aria-selected="false" type="button">カレンダー</button>
+  <button role="tab" data-v="todo" aria-selected="false" type="button">To Do</button>
+</nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
+
+<script>
+{
+const DAYS = ["mon", "tue", "wed", "thu", "fri"];
+const DJ = { mon: "月", tue: "火", wed: "水", thu: "木", fri: "金", sat: "土", sun: "日" };
+const DEPTS = { keizai: "経済学科", keiei: "経営学科", seibutsu: "生物資源学科", souzou: "創造農学科", kaiyo: "海洋生物資源学科", zoyo: "先端増養殖科学科", kango: "看護学科", fukushi: "社会福祉学科", kyoryu: "恐竜・地質学科", chiiki: "地域イノベーション学科" };
+const KEY = "fpu-timetable-v1";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = id => document.getElementById(id);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const wdOf = d => ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][d.getDay()];
+
+let C = [], CAL = null, P = [], byId = {}, dayMap = {};
+let view = "today", cur = new Date(), mon = new Date();
+let st = { schema: 1, settings: { department: "keizai", grade: 1 }, myCourses: [], todos: [], events: [], sample: true };
+
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.schema === 1) { st = s; st.events = st.events || []; } } catch (e) {} }
+function save() { st.sample = false; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+
+// その日の授業日情報（学年暦）
+function dayInfo(d) {
+  const it = dayMap[iso(d)] || {};
+  const term = CAL.terms.find(t => t.firstClass <= iso(d) && iso(d) <= t.lastClass);
+  return { ...it, term, wd: wdOf(d) };
+}
+// 「～10/26」「11/30～」のような期間つき授業
+function inDates(c, d) {
+  if (!c.dates) return true;
+  const m = c.dates.match(/^(~?)(\d+)\/(\d+)(~?)$/);
+  if (!m) return true;
+  const y = (+m[2] >= 4) ? CAL.year : CAL.year + 1;
+  const x = `${y}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
+  return m[1] ? iso(d) <= x : iso(d) >= x;
+}
+function mine() { return st.myCourses.map(id => byId[id]).filter(Boolean); }
+function coursesAt(day, p) { return mine().filter(c => c.slots.some(s => s.day === day && s.period === p)); }
+function reqTag(c) {
+  const t = c.targets.find(t => t.dept === st.settings.department);
+  if (!t || !t.req) return "";
+  return `<span class="tag req">${t.req === "hisshu" ? "必修" : "選択必修"}</span>`;
+}
+function modeTag(c) { return c.mode === "enkaku" ? '<span class="tag">遠隔</span>' : c.mode === "hyflex" ? '<span class="tag">遠隔H</span>' : ""; }
+
+function renderToday() {
+  const d = cur, info = dayInfo(d), ds = `${d.getMonth() + 1}月${d.getDate()}日（${DJ[info.wd]}）`;
+  $("title").firstChild.textContent = iso(d) === iso(new Date()) ? "今日" : ds;
+  $("sub").textContent = iso(d) === iso(new Date()) ? ds : (d > new Date() ? "この日の予定" : "過ぎた日");
+  const labels = (info.labels || []).join("・");
+  const brief = $("brief"); brief.className = "brief";
+  let html = "", use = null, pmOff = (info.pmOff || []).includes("eiheiji");
+  const termOk = info.term && info.term.id === C.term;
+  if (info.classAs && termOk) {
+    use = info.classAs;
+    const list = DAYS.includes(use) ? [1, 2, 3, 4, 5].flatMap(p => coursesAt(use, p).filter(c => inDates(c, d)).map(() => p)) : [];
+    const n = [...new Set(list)].filter(p => !(pmOff && p >= 3));
+    if (info.swap) { brief.classList.add("swap"); html += `今日は${DJ[info.wd]}曜日ですが、<strong>${DJ[use]}曜日の時間割</strong>（${DJ[use]}${info.n}回目）です。`; }
+    else html += `${DJ[use]}曜日の授業 ${info.n}回目。`;
+    html += n.length ? ` ${n.map(p => p + "限").join("と")}に授業があります。` : " 登録した授業はありません。";
+    if (pmOff) html += ` <strong>午後（3〜5限）は永平寺キャンパス休講</strong>。`;
+  } else if (info.classAs && !termOk) {
+    html = `授業日（${DJ[info.classAs]}${info.n}）ですが、入っている時間割データ（${esc(C.term)}）の学期外です。`;
+  } else {
+    html = `授業はありません。${labels ? esc(labels) + "。" : (info.wd === "sat" || info.wd === "sun") ? "" : (info.term ? "" : "休業期間です。")}`;
+    const nx = nextClassDay(d);
+    if (nx) html += ` 次の授業日は ${nx.getMonth() + 1}/${nx.getDate()}（${DJ[wdOf(nx)]}）。`;
+  }
+  if (info.classAs && labels) html += ` ${esc(labels)}。`;
+  const due = st.todos.filter(t => !t.done && t.due === iso(d));
+  if (due.length) html += ` 締切 ${due.length}件。`;
+  brief.innerHTML = html;
+
+  const now = new Date(), isToday = iso(d) === iso(now), hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  $("slots").innerHTML = !use ? "" : P.map(p => {
+    const cs = DAYS.includes(use) ? coursesAt(use, p.no).filter(c => inDates(c, d)) : [];
+    const off = pmOff && p.no >= 3, isNow = isToday && p.start <= hm && hm <= p.end;
+    const body = cs.length ? cs.map(c => `<button type="button" class="linkbtn" data-course="${esc(c.id)}"><span class="name">${esc(c.name)}${reqTag(c)}${modeTag(c)}</span><span class="meta">${esc(c.room || "教室未定")}・${esc(c.teacher)}${c.note ? "・" + esc(c.note) : ""}</span></button>`).join("")
+      : `<div class="name">空きコマ</div>`;
+    return `<li class="slot ${cs.length ? "" : "empty"} ${off ? "off" : ""} ${isNow ? "now" : ""}"><div class="t"><b class="num">${p.no}</b><span class="num">${p.start}–${p.end}</span></div><div class="c">${body}</div></li>`;
+  }).join("");
+  const evs = eventsOn(d);
+  $("todayEvents").innerHTML = evs.length ? `<h2>自分の予定</h2><ul class="slots">${evs.map(eventLi).join("")}</ul>` : "";
+  const td = st.todos.filter(t => !t.done && t.due && t.due >= iso(d)).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+  $("todayTodos").innerHTML = td.length ? `<h2>近い締切</h2><ul class="todo">${td.map(todoLi).join("")}</ul>` : "";
+}
+// 自分の予定：その日に当てはまるもの（毎週の繰り返しを含む）
+function eventsOn(d) {
+  const x = iso(d), w = wdOf(d);
+  return st.events.filter(e => {
+    if (e.repeat) return e.date <= x && (!e.repeat.until || x <= e.repeat.until) && e.repeat.weekly.includes(w) && !(e.repeat.skip || []).includes(x);
+    return e.date === x;
+  }).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+}
+function eventLi(e) {
+  const rep = e.repeat ? `毎週${e.repeat.weekly.map(w => DJ[w]).join("・")}` : "";
+  return `<li class="slot"><div class="t"><b class="num" style="font-size:20px">${esc(e.start || "終日")}</b><span class="num">${e.end ? "–" + esc(e.end) : ""}</span></div><div class="c"><button type="button" class="linkbtn" data-ev="${esc(e.id)}"><span class="name">${esc(e.title)}</span><span class="meta">${esc(rep)}</span></button></div></li>`;
+}
+function nextClassDay(d) {
+  const x = new Date(d);
+  for (let i = 0; i < 120; i++) { x.setDate(x.getDate() + 1); if (dayMap[iso(x)]?.classAs) return x; }
+  return null;
+}
+
+function renderWeek() {
+  $("title").firstChild.textContent = "時間割";
+  $("sub").textContent = `${DEPTS[st.settings.department]} ${st.settings.grade}年・${termName()}`;
+  let h = '<div class="hd"></div>' + DAYS.map(d => `<div class="hd">${DJ[d]}</div>`).join("");
+  for (const p of P) {
+    h += `<div class="pn num">${p.no}</div>`;
+    for (const d of DAYS) {
+      const cs = coursesAt(d, p.no);
+      h += `<div><button class="cell ${cs.length ? "has" : ""}" type="button" data-d="${d}" data-p="${p.no}" aria-label="${DJ[d]}曜${p.no}限">${cs.length ? cs.map(c => `<b>${esc(c.name)}</b>${esc(c.room)}`).join("<hr>") : '<span class="plus">＋</span>'}</button></div>`;
+    }
+  }
+  $("grid").innerHTML = h;
+  const ints = mine().filter(c => c.intensive);
+  $("intensiveNote").textContent = ints.length ? "集中講義：" + ints.map(c => c.name).join("、") : "";
+}
+function termName() { return C.term.replace(/^(\d+)-zenki$/, "$1年度前期").replace(/^(\d+)-kouki$/, "$1年度後期"); }
+
+// 自分の学科・学年に合う授業かどうか
+function fits(c) {
+  const s = st.settings;
+  const dept = !c.targets.length || c.targets.some(t => t.dept === s.department);
+  const grade = !c.grades.length || Math.min(...c.grades) <= s.grade;
+  return dept && grade && c.category !== "aossa";
+}
+function pickLi(c) {
+  const on = st.myCourses.includes(c.id);
+  const when = c.slots.length ? c.slots.map(s => DJ[s.day] + s.period).join("・") : "集中";
+  return `<li><button type="button" class="${on ? "on" : ""}" data-id="${esc(c.id)}"><b>${on ? "✓ " : ""}${esc(c.name)}</b>${reqTag(c)}${modeTag(c)}<div class="meta">${esc(when)}・${esc(c.teacher)}・${esc(c.room)}・${c.grades.join(",")}年〜${c.note ? "・" + esc(c.note) : ""}</div></button></li>`;
+}
+function openSlot(d, p, all) {
+  const list = C.filter(c => c.slots.some(s => s.day === d && s.period === p)).filter(c => all || fits(c) || st.myCourses.includes(c.id));
+  list.sort((a, b) => (reqRank(b) - reqRank(a)) || a.name.localeCompare(b.name, "ja"));
+  $("sheetBox").innerHTML = `<h3>${DJ[d]}曜 ${p}限</h3><div class="row2"><label><input type="checkbox" id="showAll" ${all ? "checked" : ""}>ほかの学科・学年の授業も表示</label></div>
+    ${list.length ? `<ul class="pick">${list.map(pickLi).join("")}</ul>` : '<p class="note">このコマに合う授業はありません。</p>'}
+    <div class="row2"><button class="primary" type="button" id="closeSheet" style="flex:1">閉じる</button></div>`;
+  $("showAll").onchange = e => openSlot(d, p, e.target.checked);
+  openSheet();
+}
+const SYL = "https://cx.fpu.ac.jp/campusweb/slbssrch.do";
+function deptLabel(c) {
+  if (!c.targets.length) return "全学部";
+  return c.targets.map(t => `${DEPTS[t.dept] || t.dept}${t.kind === "kanren" ? "（関連）" : ""}${t.req === "hisshu" ? "・必修" : t.req ? "・選択必修" : ""}`).join("、");
+}
+function courseCard(c) {
+  const when = c.slots.length ? c.slots.map(s => `${DJ[s.day]}曜${s.period}限`).join("・") : "集中講義";
+  const extra = [c.tsunen && "通年", c.half && "8回（⑮）", c.biweekly && "隔週", c.dates && `期間 ${c.dates}`, c.irregular && "不定期開講"].filter(Boolean).join("・");
+  const on = st.myCourses.includes(c.id);
+  return `<div class="card"><h3>${esc(c.name)}${reqTag(c)}${modeTag(c)}</h3>
+    <dl><dt>時間</dt><dd>${esc(when)}</dd><dt>教室</dt><dd>${esc(c.room || "未定")}</dd><dt>教員</dt><dd>${esc(c.teacher)}</dd><dt>対象</dt><dd>${esc(deptLabel(c))}・${esc(c.grades.join(","))}年〜</dd>${extra ? `<dt>メモ</dt><dd>${esc(extra)}</dd>` : ""}${c.note ? `<dt>備考</dt><dd>${esc(c.note)}</dd>` : ""}</dl>
+    <div class="row2"><a class="iconbtn lk" href="${SYL}" target="_blank" rel="noopener">シラバスを開く</a><button class="iconbtn" type="button" data-copy="${esc(c.name)}">授業名をコピー</button>
+    <button class="iconbtn" type="button" data-todofor="${esc(c.id)}">To Doを追加</button>
+    <button class="iconbtn" type="button" data-id="${esc(c.id)}">${on ? "登録をやめる" : "登録する"}</button></div>
+    <p class="note">シラバスは大学の検索画面で授業名を入れて探してください（授業ごとのリンクは大学側にありません）。</p></div>`;
+}
+function openCourse(id) {
+  const c = byId[id]; if (!c) return;
+  $("sheetBox").innerHTML = courseCard(c) + '<div class="row2"><button class="primary" type="button" id="closeSheet" style="flex:1">閉じる</button></div>';
+  openSheet();
+}
+function openFilled(d, p) {
+  const cs = coursesAt(d, p);
+  $("sheetBox").innerHTML = `<h3 style="margin-bottom:8px">${DJ[d]}曜 ${p}限</h3>` + cs.map(courseCard).join("") +
+    `<div class="row2"><button class="iconbtn" type="button" data-pickd="${d}" data-pickp="${p}">ほかの授業を選ぶ</button><button class="primary" type="button" id="closeSheet" style="flex:1">閉じる</button></div>`;
+  openSheet();
+}
+
+// 自分の予定の追加・編集
+function openEvent(id) {
+  const e = st.events.find(x => x.id === id) || { id: "", title: "", date: iso(cur), start: "", end: "", repeat: null };
+  const term = CAL.terms.find(t => t.firstClass <= e.date && e.date <= t.lastClass);
+  const until = e.repeat?.until || (term ? term.lastClass : "");
+  $("sheetBox").innerHTML = `<h3>${e.id ? "予定を変える" : "自分の予定を追加"}</h3>
+    <form id="evForm" class="add">
+      <input type="text" id="evTitle" placeholder="例：バイト、サークル" value="${esc(e.title)}" required aria-label="予定の名前">
+      <div class="row"><input type="date" id="evDate" value="${esc(e.date)}" required aria-label="日付"><span></span></div>
+      <div class="row"><input type="time" id="evStart" value="${esc(e.start)}" aria-label="開始"><input type="time" id="evEnd" value="${esc(e.end)}" aria-label="終了"></div>
+      <label class="row2"><input type="checkbox" id="evRep" ${e.repeat ? "checked" : ""}>毎週くり返す</label>
+      <div id="evRepBox" ${e.repeat ? "" : "hidden"}>
+        <div class="row2">${["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map(w => `<label><input type="checkbox" name="evW" value="${w}" ${(e.repeat?.weekly || [wdOf(new Date(e.date + "T00:00"))]).includes(w) ? "checked" : ""}>${DJ[w]}</label>`).join("")}</div>
+        <label class="note" for="evUntil">いつまで</label><input type="date" id="evUntil" value="${esc(until)}">
+      </div>
+      <button class="primary" type="submit">保存</button>
+    </form>
+    <div class="row2">${e.id ? (e.repeat ? `<button class="iconbtn" type="button" data-skip="${esc(e.id)}">この日だけ休み（${esc(iso(cur).slice(5).replace("-", "/"))}）</button>` : "") + `<button class="iconbtn" type="button" data-evdel="${esc(e.id)}">削除</button>` : ""}<button class="iconbtn" type="button" id="closeSheet">閉じる</button></div>`;
+  $("evRep").onchange = ev => { $("evRepBox").hidden = !ev.target.checked; };
+  $("evForm").onsubmit = ev => {
+    ev.preventDefault();
+    const weekly = [...document.querySelectorAll('input[name=evW]:checked')].map(x => x.value);
+    const rep = $("evRep").checked && weekly.length ? { weekly, until: $("evUntil").value, skip: e.repeat?.skip || [] } : null;
+    const item = { id: e.id || "e" + Date.now(), title: $("evTitle").value.trim(), date: $("evDate").value, start: $("evStart").value, end: $("evEnd").value, repeat: rep };
+    st.events = st.events.filter(x => x.id !== item.id).concat(item);
+    save(); closeSheet(); render();
+  };
+  openSheet();
+}
+function reqRank(c) { const t = c.targets.find(t => t.dept === st.settings.department); return t ? (t.req === "hisshu" ? 3 : t.req ? 2 : 1) : 0; }
+function toggle(id) {
+  const i = st.myCourses.indexOf(id);
+  if (i >= 0) st.myCourses.splice(i, 1); else st.myCourses.push(id);
+  save(); render();
+}
+
+function renderCal() {
+  $("title").firstChild.textContent = "カレンダー";
+  $("sub").textContent = "学年暦（令和8年度）";
+  const y = mon.getFullYear(), m = mon.getMonth();
+  $("monTitle").textContent = `${y}年${m + 1}月`;
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  let h = "日月火水木金土".split("").map(w => `<div class="w">${w}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const it = dayMap[iso(d)] || {}, out = d.getMonth() !== m;
+    if (i >= 35 && out && d.getDay() === 0) break;
+    const cls = [out ? "out" : "", it.holiday ? "hol" : "", d.getDay() === 0 ? "sun" : "", it.swap ? "swap" : "", !it.classAs ? "noclass" : "", iso(d) === iso(cur) ? "sel" : ""].join(" ");
+    const lab = it.classAs ? `${DJ[it.classAs]}${it.n}` : (it.labels || [])[0] || "";
+    const due = st.todos.filter(t => !t.done && t.due === iso(d)).length;
+    const evn = eventsOn(d).length;
+    h += `<button type="button" class="${cls}" data-date="${iso(d)}"><span class="d num">${d.getDate()}</span><span class="lab">${esc(lab)}</span>${due ? `<span class="lab">締切${due}</span>` : ""}${evn ? `<span class="lab ev">予定${evn}</span>` : ""}</button>`;
+  }
+  $("cal").innerHTML = h;
+}
+
+function todoLi(t) {
+  const c = byId[t.courseId], late = t.due && t.due < iso(new Date()) && !t.done;
+  return `<li class="${t.done ? "done" : ""}"><input type="checkbox" data-t="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="完了"><div><div class="tt">${esc(t.title)}</div><div class="due ${late ? "late" : ""}">${c ? esc(c.name) + "・" : ""}${t.due ? "締切 " + esc(t.due.slice(5).replace("-", "/")) : "締切なし"}</div></div><button class="del" type="button" data-del="${esc(t.id)}" aria-label="削除">×</button></li>`;
+}
+function renderTodo() {
+  $("title").firstChild.textContent = "To Do";
+  $("sub").textContent = `未完了 ${st.todos.filter(t => !t.done).length}件`;
+  $("tdCourse").innerHTML = '<option value="">授業なし</option>' + mine().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  const list = [...st.todos].sort((a, b) => (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"));
+  $("todoList").innerHTML = list.length ? list.map(todoLi).join("") : '<li><div></div><div class="note">やることはありません。</div></li>';
+}
+
+function openSettings() {
+  $("sheetBox").innerHTML = `<h3>設定</h3>
+    <div class="row2" style="display:grid;grid-template-columns:1fr 1fr">
+      <select id="sDept" aria-label="学科">${Object.entries(DEPTS).map(([k, v]) => `<option value="${k}" ${k === st.settings.department ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <select id="sGrade" aria-label="学年">${[1, 2, 3, 4].map(g => `<option value="${g}" ${g === st.settings.grade ? "selected" : ""}>${g}年</option>`).join("")}</select>
+    </div>
+    <p class="note">時間割データ：${esc(termName())}・永平寺キャンパス・${C.length}件。学年暦：令和8年度。大学の公開PDFから作っています。</p>
+    <p class="note">このアプリは福井県立大学の公式アプリではありません。休講・教室変更など正確な情報は、必ず大学の掲示で確認してください。個人情報は保存しません。登録した授業・To Do・自分の予定は、この端末の中だけに保存されます。</p>
+    ${st.sample ? '<p class="note">いま表示している授業とTo Doは、経済学科1年のサンプルです。</p>' : ""}
+    <div class="row2"><button class="iconbtn" type="button" id="reset">登録をすべて消す</button><button class="primary" type="button" id="closeSheet" style="flex:1">閉じる</button></div>`;
+  $("sDept").onchange = e => { st.settings.department = e.target.value; save(); render(); };
+  $("sGrade").onchange = e => { st.settings.grade = +e.target.value; save(); render(); };
+  $("reset").onclick = () => { st.myCourses = []; st.todos = []; st.events = []; save(); closeSheet(); render(); };
+  openSheet();
+}
+function openSheet() { $("sheet").classList.add("open"); }
+function closeSheet() { $("sheet").classList.remove("open"); }
+
+function render() {
+  for (const v of ["today", "week", "cal", "todo"]) $("v-" + v).hidden = v !== view;
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === view));
+  ({ today: renderToday, week: renderWeek, cal: renderCal, todo: renderTodo })[view]();
+}
+
+// 初めて開いたときのサンプル（経済学科1年）
+function seed() {
+  const pick = (n, t) => C.find(c => c.name === n && (!t || c.teacher === t));
+  const ids = [pick("マクロ経済学Ⅱ"), pick("簿記論Ⅰ"), pick("経営学総論Ⅱ"), pick("英語C", "森英"), pick("教養ゼミナール（法的に考える）") || pick("教養ゼミナール(法的に考える)"), pick("情報科学", "徳野"), pick("ミクロ経済学Ⅱ"), pick("データサイエンス基礎", "田中武"), pick("企業論")].filter(Boolean).map(c => c.id);
+  st.myCourses = [...new Set(ids)];
+  const nd = nextClassDay(new Date()) || new Date(); const due = new Date(nd); due.setDate(due.getDate() + 3);
+  st.events = [{ id: "e1", title: "バイト", date: iso(new Date()), start: "18:00", end: "22:00", repeat: { weekly: ["tue", "fri"], until: CAL.terms.at(-1).lastClass, skip: [] } }];
+  st.todos = [{ id: "t1", title: "ミクロ経済学Ⅱ 練習問題", courseId: ids[6] || "", due: iso(due), done: false }, { id: "t2", title: "簿記論Ⅰ 小テスト準備", courseId: ids[1] || "", due: iso(nd), done: false }];
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button,input");
+  if (!t) { if (e.target === $("sheet")) closeSheet(); return; }
+  if (t.dataset.v) { view = t.dataset.v; render(); window.scrollTo(0, 0); }
+  else if (t.id === "prevDay") { cur.setDate(cur.getDate() - 1); render(); }
+  else if (t.id === "nextDay") { cur.setDate(cur.getDate() + 1); render(); }
+  else if (t.id === "goToday") { cur = new Date(); render(); }
+  else if (t.id === "prevMon") { mon.setMonth(mon.getMonth() - 1); render(); }
+  else if (t.id === "nextMon") { mon.setMonth(mon.getMonth() + 1); render(); }
+  else if (t.id === "openSettings") openSettings();
+  else if (t.id === "closeSheet") closeSheet();
+  else if (t.classList.contains("cell")) { const d = t.dataset.d, p = +t.dataset.p; coursesAt(d, p).length ? openFilled(d, p) : openSlot(d, p, false); }
+  else if (t.dataset.pickd) openSlot(t.dataset.pickd, +t.dataset.pickp, false);
+  else if (t.dataset.course) openCourse(t.dataset.course);
+  else if (t.id === "addEvent") openEvent("");
+  else if (t.dataset.ev) openEvent(t.dataset.ev);
+  else if (t.dataset.evdel) { st.events = st.events.filter(x => x.id !== t.dataset.evdel); save(); closeSheet(); render(); }
+  else if (t.dataset.skip) { const e = st.events.find(x => x.id === t.dataset.skip); e.repeat.skip = [...(e.repeat.skip || []), iso(cur)]; save(); closeSheet(); render(); }
+  else if (t.dataset.copy) { const nm = t.dataset.copy; try { navigator.clipboard.writeText(nm).then(() => { t.textContent = "コピーしました"; }, () => { t.textContent = nm; }); } catch (e) { t.textContent = nm; } }
+  else if (t.dataset.todofor) { closeSheet(); view = "todo"; render(); $("tdCourse").value = t.dataset.todofor; $("tdTitle").focus(); }
+  else if (t.dataset.id && t.closest(".card")) { toggle(t.dataset.id); t.textContent = st.myCourses.includes(t.dataset.id) ? "登録をやめる" : "登録する"; }
+  else if (t.dataset.id) { toggle(t.dataset.id); const btn = document.querySelector(`.pick button[data-id="${CSS.escape(t.dataset.id)}"]`); if (btn) { const c = byId[t.dataset.id]; btn.outerHTML = pickLi(c).replace(/^<li>|<\/li>$/g, ""); } if ($("q").value) search(); }
+  else if (t.dataset.date) { cur = new Date(t.dataset.date + "T00:00"); view = "today"; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.t) { const x = st.todos.find(x => x.id === t.dataset.t); x.done = t.checked; save(); render(); }
+  else if (t.dataset.del) { st.todos = st.todos.filter(x => x.id !== t.dataset.del); save(); render(); }
+});
+$("todoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  st.todos.push({ id: "t" + Date.now(), title: $("tdTitle").value.trim(), courseId: $("tdCourse").value, due: $("tdDue").value, done: false });
+  $("tdTitle").value = ""; save(); render();
+});
+function search() {
+  const q = $("q").value.trim().toLowerCase();
+  if (!q) { $("qres").innerHTML = ""; return; }
+  const r = C.filter(c => c.category !== "aossa" && (c.name + c.teacher + c.room).toLowerCase().includes(q)).slice(0, 20);
+  $("qres").innerHTML = r.length ? r.map(pickLi).join("") : '<li class="note">見つかりません。</li>';
+}
+$("q").addEventListener("input", search);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+// GitHub Pagesでは、オフラインでも開けるようにする（Claudeのプレビューでは使えないので何もしない）
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+
+Promise.all(["data/courses.json", "data/calendar.json", "data/periods.json"].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); })))
+  .then(([co, ca, pe]) => {
+    C = co.courses; CAL = ca; P = pe.periods;
+    C.term = co.term;
+    byId = Object.fromEntries(C.map(c => [c.id, c]));
+    dayMap = Object.fromEntries(ca.days.map(d => [d.date, d]));
+    load();
+    if (st.sample && !st.myCourses.length) seed();
+    render();
+  })
+  .catch(err => { $("brief").innerHTML = `<div class="err">データを読み込めませんでした（${esc(err.message)}）。</div>`; $("sub").textContent = ""; });
+}
+</script>
+</body>
+</html>
